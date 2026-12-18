@@ -1,0 +1,224 @@
+.TH YTX 1 "December 2026" "ytx 0.1.0" "User Commands"
+.SH NAME
+ytx \- print the transcript of a YouTube video
+.SH SYNOPSIS
+.B ytx
+.RI [ options ]
+.RI [ video " ...]"
+.br
+.B ytx
+.RI [ options ]
+.B \-
+.br
+.B ytx \-\-list
+.RB [ "\-f json" ]
+.IR video " ..."
+.SH DESCRIPTION
+.B ytx
+prints the transcript of each
+.I video
+to standard output.
+A video is a YouTube URL (watch, youtu.be, shorts, embed or live) or a bare
+11\-character video ID.
+With no video arguments and standard input not a terminal, or with the
+argument
+.BR \- ,
+videos are read from standard input, one per line; blank lines and lines
+starting with
+.B #
+are skipped.
+.PP
+By default the captions in the video's spoken language are used, preferring
+captions uploaded by the creator over YouTube's auto\-generated ones.
+.PP
+Only the transcript is written to standard output.
+Errors, and progress for slow work on a terminal, go to standard error.
+Nothing else is printed on success.
+.SH OPTIONS
+.SS Track selection
+.TP
+.BR \-l ", " \-\-lang " \fILANGS\fR"
+Comma\-separated language codes in priority order, e.g.
+.BR en,hi .
+A code without a region also matches regional tracks:
+.B de
+matches
+.BR de\-DE .
+Default: the spoken language.
+.TP
+.B \-\-no\-generated
+Never use auto\-generated captions.
+.TP
+.BR \-w ", " \-\-whisper
+If the video has no usable captions, download its audio and transcribe it
+locally.
+Needs the optional Whisper dependencies and
+.BR ffmpeg (1).
+.TP
+.BI \-\-whisper\-model " MODEL"
+The Whisper model to use. Default:
+.BR large\-v3\-turbo .
+.SS Output
+.TP
+.BR \-f ", " \-\-format " \fIFMT\fR"
+.B text
+(the default),
+.BR srt ,
+.B vtt
+or
+.BR json .
+.TP
+.BR \-t ", " \-\-timestamps
+In text format, prefix each line with
+.BR [hh:mm:ss] .
+.TP
+.BR \-j ", " \-\-join
+In text format, join the transcript into one paragraph.
+.TP
+.BR \-o ", " \-\-output " \fIFILE\fR"
+Write to
+.I FILE
+instead of standard output. Takes one video only.
+.TP
+.BR \-d ", " \-\-dir " \fIDIR\fR"
+Write each video to
+.IR DIR / ID . EXT ,
+creating
+.I DIR
+if needed.
+.SS Query
+.TP
+.B \-\-list
+List the available caption tracks instead of fetching a transcript.
+.SS General
+.TP
+.BI \-\-proxy " URL"
+Send requests through an HTTP(S) proxy.
+.TP
+.BR \-q ", " \-\-quiet
+Print errors only.
+.TP
+.BR \-v ", " \-\-verbose
+Explain decisions on standard error, such as which track was used.
+.TP
+.BR \-h ", " \-\-help
+Show a summary of options and exit.
+.TP
+.BR \-V ", " \-\-version
+Show the version and exit.
+.SH TRACK SELECTION
+For each language in
+.B \-\-lang
+(default: the spoken language), a track uploaded by the creator is used if
+one exists, then an auto\-generated one unless
+.B \-\-no\-generated
+is given.
+Failing that, with
+.BR \-\-whisper ,
+the audio is transcribed.
+Otherwise
+.B ytx
+exits with status 3 and names the languages that are available.
+.PP
+The spoken language is the language of YouTube's auto\-generated track.
+Whisper transcribes the spoken language, so it is not used when the captions
+show the video is spoken in a language that was not requested.
+.SH OUTPUT FORMATS
+.TP
+.B text
+One caption per line.
+When several videos are written to standard output, each is preceded by a
+.BI "==> " ID " <=="
+header, as
+.BR head (1)
+does.
+.TP
+.BR srt ", " vtt
+Subtitle files.
+Overlapping auto\-generated cues are trimmed so that each ends when the next
+begins.
+.TP
+.B json
+One JSON object per video on a single line (JSON Lines), with the keys
+.BR id ,
+.BR lang ,
+.B kind
+.RB ( manual ,
+.B generated
+or
+.BR whisper )
+and
+.BR segments ,
+an array of objects with
+.BR start ,
+.B duration
+(both in seconds) and
+.BR text .
+.PP
+Files are written atomically: a failed run never leaves a partial file.
+.SH ENVIRONMENT
+.TP
+.B YTX_LANG
+Default for
+.BR \-\-lang .
+.TP
+.B YTX_FORMAT
+Default for
+.BR \-\-format .
+.TP
+.B HTTPS_PROXY
+Used when
+.B \-\-proxy
+is not given.
+.SH EXIT STATUS
+.TP
+.B 0
+Every video succeeded.
+.TP
+.B 1
+Failure, or several videos failed for different reasons.
+.TP
+.B 2
+Usage error: a bad option, or input that is not a URL or video ID.
+.TP
+.B 3
+No transcript in the requested languages.
+.TP
+.B 4
+Video unavailable: private, deleted, age\-restricted or region\-locked.
+.TP
+.B 5
+Blocked or rate\-limited by YouTube.
+.TP
+.B 6
+Network error.
+.PP
+A failed video does not stop the others.
+Each failure is reported on standard error as
+.BI "ytx: " ID ": " message\fR;
+if all failures share a reason, its status is the exit status.
+.SH EXAMPLES
+.nf
+Search a talk for a topic:
+.RS
+.B ytx \-t VIDEO | grep \-i kubernetes
+.RE
+
+Write subtitles:
+.RS
+.B ytx \-f srt \-o talk.srt VIDEO
+.RE
+
+Transcribe a whole playlist, one file per video:
+.RS
+.B yt\-dlp \-\-flat\-playlist \-\-print id PLAYLIST_URL | ytx \-d out/
+.RE
+.fi
+.SH BUGS
+YouTube blocks most cloud and datacenter IP addresses.
+.B ytx
+reads captions through YouTube's internal endpoints, which change from time
+to time; if it starts failing, upgrade it.
+.SH SEE ALSO
+.BR yt\-dlp (1),
+.BR ffmpeg (1)

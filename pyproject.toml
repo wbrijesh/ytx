@@ -1,0 +1,50 @@
+[project]
+name = "ytx"
+dynamic = ["version"]
+description = "Print the transcript of a YouTube video"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.10"
+dependencies = [
+    "youtube-transcript-api>=1.2,<2",
+]
+keywords = ["youtube", "transcript", "captions", "subtitles", "cli"]
+classifiers = [
+    "Environment :: Console",
+    "Topic :: Multimedia :: Video",
+    "Programming Language :: Python :: 3",
+]
+
+[project.urls]
+Homepage = "https://github.com/wbrijesh/ytx"
+Issues = "https://github.com/wbrijesh/ytx/issues"
+
+[project.optional-dependencies]
+# Local transcription for videos without captions: `ytx --whisper`.
+whisper = [
+    "yt-dlp[default]>=2025.10",
+    "mlx-whisper>=0.4; sys_platform == 'darwin' and platform_machine == 'arm64'",
+    "faster-whisper>=1.1; sys_platform != 'darwin' or platform_machine != 'arm64'",
+]
+
+[project.scripts]
+ytx = "ytx.cli:main"
+
+[dependency-groups]
+dev = [
+    "pytest>=8",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.version]
+path = "src/ytx/__init__.py"
+
+[tool.hatch.build.targets.sdist]
+include = ["src/ytx", "tests", "man", "README.md", "LICENSE"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
